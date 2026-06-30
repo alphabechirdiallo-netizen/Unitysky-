@@ -1,121 +1,106 @@
 'use client'
-import { Ticket, Trophy, CheckCircle, Clock, Gift } from 'lucide-react'
+import { useState } from 'react'
+import { Ticket, Trophy, Clock, CheckCircle, XCircle } from 'lucide-react'
 import { useMyParticipations } from '@/hooks/useParticipants'
 import { useAuth } from '@/hooks/useAuth'
 import { formatCountdown } from '@/lib/utils'
+import { StarField } from '@/components/ui/StarField'
 
-const STATUS_MAP: Record<string, { label: string; color: string; icon: React.ReactNode }> = {
-  winner:    { label: 'Gagnant !',   color: 'text-amber-600 bg-amber-50 border-amber-200',   icon: <Trophy className="w-3.5 h-3.5" /> },
-  completed: { label: 'Complété',    color: 'text-emerald-600 bg-emerald-50 border-emerald-200', icon: <CheckCircle className="w-3.5 h-3.5" /> },
-  active:    { label: 'En cours',    color: 'text-violet-600 bg-violet-50 border-violet-200', icon: <Clock className="w-3.5 h-3.5" /> },
-  disqualified: { label: 'Disqualifié', color: 'text-red-500 bg-red-50 border-red-200',     icon: null },
-}
+type Tab = 'active' | 'won' | 'lost'
 
 export default function MesParticipationsPage() {
+  const [tab, setTab] = useState<Tab>('active')
   const { profile } = useAuth()
   const { participations, loading } = useMyParticipations(profile?.id)
 
-  return (
-    <div className="page-enter p-6">
-      <h1 className="text-[22px] font-extrabold text-gray-900 mb-1 flex items-center gap-2">
-        <Ticket className="w-6 h-6 text-violet-600" /> Mes participations
-      </h1>
-      <p className="text-[13.5px] text-gray-500 mb-6">Tous les Skies auxquels tu as participé.</p>
+  const filtered = participations.filter((p: any) => {
+    if (tab === 'active') return p.sky_status === 'active'
+    if (tab === 'won') return p.is_winner
+    if (tab === 'lost') return p.sky_status === 'ended' && !p.is_winner
+    return true
+  })
 
-      {/* Stats bar */}
-      {profile && (
-        <div className="grid grid-cols-3 gap-4 mb-7">
-          {[
-            { val: profile.total_participations, label: 'Total participations', color: 'from-violet-500 to-violet-700' },
-            { val: profile.total_wins, label: 'Cadeaux gagnés', color: 'from-amber-400 to-orange-500' },
-            { val: profile.xp_points.toLocaleString('fr-FR'), label: 'XP accumulés', color: 'from-pink-500 to-rose-600' },
-          ].map(s => (
-            <div key={s.label} className="bg-white rounded-2xl border border-gray-100 p-5 flex items-center gap-4">
-              <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${s.color} flex items-center justify-center flex-shrink-0`}>
-                <Gift className="w-6 h-6 text-white" />
-              </div>
-              <div>
-                <p className="text-[22px] font-black text-gray-900">{s.val}</p>
-                <p className="text-[12px] text-gray-500">{s.label}</p>
-              </div>
-            </div>
+  return (
+    <div className="us-main">
+      <div className="relative" style={{ minHeight: 130, background: 'linear-gradient(135deg,#3D2000,#1A0A00)' }}>
+        <img src="/images/gift-cart.jpg" alt="" className="absolute inset-0 w-full h-full object-cover" style={{ opacity: 0.15 }} />
+        <StarField count={20} />
+        <div className="relative z-10 px-5 pt-6 pb-5">
+          <h1 className="text-[24px] font-black mb-1 flex items-center gap-2" style={{ color: 'var(--us-text)' }}>
+            <Ticket size={22} style={{ color: 'var(--us-orange)' }} /> Mes participations
+          </h1>
+          <p className="text-[13px]" style={{ color: 'var(--us-text3)' }}>Tous tes Skies en un coup d'œil</p>
+        </div>
+      </div>
+
+      <div className="px-4 -mt-1 relative z-10">
+        {/* Stats */}
+        {profile && (
+          <div className="grid grid-cols-3 gap-2.5 mb-5">
+            <div className="us-stat-chip"><strong>{profile.total_participations ?? 0}</strong><span>Participations</span></div>
+            <div className="us-stat-chip"><strong style={{ color: 'var(--us-gold)' }}>{profile.total_wins ?? 0}</strong><span>Gagnés</span></div>
+            <div className="us-stat-chip"><strong>{(profile.xp_points ?? 0).toLocaleString('fr-FR')}</strong><span>XP</span></div>
+          </div>
+        )}
+
+        {/* Tabs */}
+        <div className="us-tabs mb-5">
+          {[{v:'active' as Tab,l:'En cours'},{v:'won' as Tab,l:'Gagnés'},{v:'lost' as Tab,l:'Terminés'}].map(t => (
+            <button key={t.v} className={`us-tab ${tab === t.v ? 'active' : ''}`} onClick={() => setTab(t.v)}>{t.l}</button>
           ))}
         </div>
-      )}
 
-      {loading ? (
-        <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
-          {[...Array(6)].map((_, i) => <div key={i} className="bg-white rounded-2xl h-52 animate-pulse border border-gray-100" />)}
-        </div>
-      ) : participations.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-gray-100 p-16 text-center">
-          <Ticket className="w-14 h-14 text-violet-200 mx-auto mb-4" />
-          <h3 className="font-bold text-gray-700 text-lg mb-2">Aucune participation</h3>
-          <p className="text-gray-400 text-[14px] mb-5">Rejoins ton premier Sky et tente ta chance !</p>
-          <a href="/evenements" className="btn-grad inline-flex items-center gap-2 px-6 py-2.5 rounded-full text-[13.5px] font-bold">
-            <Gift className="w-4 h-4" /> Voir les événements
-          </a>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {participations.map(p => {
-            const statusInfo = STATUS_MAP[p.participation_status] || STATUS_MAP.active
-            return (
-              <div key={p.participation_id}
-                className={`bg-white rounded-2xl border overflow-hidden hover:shadow-lg transition-all duration-300 ${p.is_winner ? 'border-amber-300 shadow-amber-100' : 'border-gray-100'}`}>
-                <div className="flex gap-0">
-                  {/* Image */}
-                  <div className="w-28 h-full min-h-[120px] flex-shrink-0 overflow-hidden">
-                    {p.cover_image_url
-                      ? <img src={p.cover_image_url} alt={p.sky_title} className="w-full h-full object-cover" />
-                      : <div className="w-full h-full bg-gradient-to-br from-violet-100 to-pink-100 flex items-center justify-center">
-                          <Gift className="w-8 h-8 text-violet-300" />
-                        </div>
-                    }
-                  </div>
-                  {/* Content */}
-                  <div className="flex-1 p-4">
-                    <div className="flex items-start justify-between mb-1.5">
-                      <h3 className="font-bold text-gray-900 text-[14px] leading-tight">{p.sky_title}</h3>
-                      <span className={`flex items-center gap-1 text-[10.5px] font-semibold px-2 py-0.5 rounded-full border ${statusInfo.color}`}>
-                        {statusInfo.icon} {statusInfo.label}
+        {loading ? (
+          <div className="space-y-3">{[1,2].map(i => <div key={i} className="h-32 rounded-2xl animate-pulse" style={{ background: 'rgba(255,255,255,0.05)' }} />)}</div>
+        ) : filtered.length === 0 ? (
+          <div className="text-center py-16">
+            <Ticket size={44} style={{ color: 'rgba(232,130,26,0.3)', margin: '0 auto 14px' }} />
+            <p className="font-bold text-[14px] mb-1" style={{ color: 'var(--us-text2)' }}>Aucune participation ici</p>
+            <a href="/evenements" className="text-[13px] font-semibold" style={{ color: 'var(--us-orange2)' }}>
+              Découvrir les événements →
+            </a>
+          </div>
+        ) : (
+          <div className="space-y-3 pb-4">
+            {filtered.map((p: any) => (
+              <div key={p.participation_id} className="us-card-warm overflow-hidden flex">
+                <div className="w-24 flex-shrink-0">
+                  {p.cover_image_url
+                    ? <img src={p.cover_image_url} alt="" className="w-full h-full object-cover" />
+                    : <div className="w-full h-full" style={{ background: 'linear-gradient(135deg,#3D2000,#2D1500)' }} />}
+                </div>
+                <div className="flex-1 p-3 min-w-0">
+                  <div className="flex items-start justify-between mb-1">
+                    <h3 className="font-bold text-[13.5px] leading-tight" style={{ color: 'var(--us-text)' }}>{p.sky_title}</h3>
+                    {p.is_winner ? (
+                      <span className="us-badge us-badge-gold flex-shrink-0 ml-2"><Trophy size={9} /> Gagné</span>
+                    ) : p.sky_status === 'active' ? (
+                      <span className="us-badge us-badge-orange flex-shrink-0 ml-2"><Clock size={9} /> En cours</span>
+                    ) : (
+                      <span className="us-badge flex-shrink-0 ml-2" style={{ background: 'rgba(255,255,255,0.08)', color: 'var(--us-text3)' }}>
+                        <XCircle size={9} /> Terminé
                       </span>
-                    </div>
-                    <p className="text-[12px] text-gray-500 mb-2 line-clamp-1">{p.reward_description}</p>
-
-                    {/* Progress challenges */}
-                    {p.total_challenges && p.total_challenges > 0 && (
-                      <div className="mb-2">
-                        <div className="flex justify-between text-[11px] text-gray-400 mb-0.5">
-                          <span>Défis</span>
-                          <span>{p.completed_challenges || 0}/{p.total_challenges}</span>
-                        </div>
-                        <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
-                          <div className="h-full rounded-full xp-bar"
-                            style={{ width: `${((p.completed_challenges || 0) / p.total_challenges) * 100}%`, background: 'linear-gradient(135deg,#7C3AED,#EC4899)' }} />
-                        </div>
-                      </div>
                     )}
-
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11.5px] text-gray-400 flex items-center gap-1">
-                        <Clock className="w-3 h-3" />
-                        {p.sky_status === 'active' ? formatCountdown(p.seconds_remaining) : 'Terminé'}
-                      </span>
-                      {p.is_winner && p.winner_video_url && (
-                        <a href={p.winner_video_url} target="_blank" rel="noopener noreferrer"
-                          className="text-[11px] bg-red-50 text-red-600 border border-red-200 px-2 py-0.5 rounded-full font-semibold hover:bg-red-100 transition-colors">
-                          Voir la vidéo
-                        </a>
-                      )}
-                    </div>
                   </div>
+                  <p className="text-[11.5px] mb-2 truncate" style={{ color: 'var(--us-text3)' }}>{p.reward_description}</p>
+
+                  {p.total_challenges > 0 && (
+                    <div className="mb-1">
+                      <div className="h-1.5 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.08)' }}>
+                        <div className="h-full rounded-full" style={{ width: `${((p.completed_challenges||0)/p.total_challenges)*100}%`, background: 'var(--us-grad)' }} />
+                      </div>
+                    </div>
+                  )}
+
+                  <p className="text-[11px]" style={{ color: 'var(--us-text3)' }}>
+                    {p.sky_status === 'active' ? formatCountdown(p.seconds_remaining) : `Terminé`}
+                  </p>
                 </div>
               </div>
-            )
-          })}
-        </div>
-      )}
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   )
 }

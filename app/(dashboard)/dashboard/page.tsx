@@ -1,449 +1,280 @@
 'use client'
-import { Rocket, Gift, ChevronRight, Star, Zap, Heart } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Rocket, Gift, ChevronRight, Star, Zap, Trophy, Clock, Users, Play } from 'lucide-react'
 import { useSkies } from '@/hooks/useSkies'
 import { useAuth } from '@/hooks/useAuth'
 import { SkyCard } from '@/components/skies/SkyCard'
-import { Confetti } from '@/components/ui/Confetti'
+import { StarField } from '@/components/ui/StarField'
 import { useRouter } from 'next/navigation'
-import { useEffect, useRef, useState } from 'react'
+import { formatCountdown } from '@/lib/utils'
 
-// Images locales catégorisées
-const DREAM_CARDS = [
-  {
-    src: '/images/ferrari-red.jpg',
-    title: 'Des voitures de rêve',
-    quote: '"Les clés dans les mains, j\'y croyais vraiment pas."',
-    tag: 'Mobilité',
-    color: '#EF4444',
-  },
-  {
-    src: '/images/petra-travel.jpg',
-    title: 'Des voyages inoubliables',
-    quote: '"Petra, Bali, Tokyo… UnitySky m\'a ouvert le monde."',
-    tag: 'Voyages',
-    color: '#F59E0B',
-  },
-  {
-    src: '/images/friends-sunset.jpg',
-    title: 'Des moments pour toujours',
-    quote: '"Ce coucher de soleil avec mes amis — offert par UnitySky."',
-    tag: 'Expériences',
-    color: '#EC4899',
-  },
-  {
-    src: '/images/gaming-controller.jpg',
-    title: 'Des setups gaming ultimes',
-    quote: '"Mon setup de gamer pro, gagné en 3 clics."',
-    tag: 'Gaming',
-    color: '#8B5CF6',
-  },
-  {
-    src: '/images/girls-bridge.jpg',
-    title: 'La liberté de voyager',
-    quote: '"San Francisco, Paris, Dubai — à toi de choisir."',
-    tag: 'Liberté',
-    color: '#06B6D4',
-  },
-  {
-    src: '/images/gift-pink-gold.jpg',
-    title: 'Des cadeaux qui brillent',
-    quote: '"J\'ai ouvert la boîte et j\'ai pleuré de joie."',
-    tag: 'Cadeaux',
-    color: '#EC4899',
-  },
+const DREAM_SLIDES = [
+  { img: '/images/lamborghini-villa.jpg',  label: 'Voitures de luxe',      sub: '"Les clés dans les mains — incroyable."' },
+  { img: '/images/maldives.jpg',           label: 'Voyages aux Maldives',   sub: '"7 jours en paradis, offerts par UnitySky."' },
+  { img: '/images/iphone-purple.jpg',      label: 'iPhone 14 Pro Max',      sub: '"Reçu en 48h — merci UnitySky !"' },
+  { img: '/images/ps5.jpg',               label: 'PlayStation 5',           sub: '"Mon rêve de gamer devenu réalité."' },
+  { img: '/images/mercedes-g63.jpg',       label: 'Mercedes G63 AMG',       sub: '"Je n\'aurais jamais cru que c\'était possible."' },
+  { img: '/images/airplane-sunset.jpg',    label: 'Voyages en business',    sub: '"Paris → Dubai aller-retour — waouh !"' },
 ]
 
-// Slider images pour le hero
-const HERO_SLIDES = [
-  { src: '/images/balloons.jpg', opacity: 0.18 },
-  { src: '/images/pinata-party.jpg', opacity: 0.15 },
-  { src: '/images/christmas-gifts.jpg', opacity: 0.15 },
+const REWARD_CATEGORIES = [
+  { img: '/images/ps5.jpg',             label: 'Gaming',       val: 'gaming' },
+  { img: '/images/iphone-gold.jpg',     label: 'Tech',         val: 'tech' },
+  { img: '/images/lamborghini-pink.jpg',label: 'Voitures',     val: 'auto' },
+  { img: '/images/maldives.jpg',        label: 'Voyages',      val: 'travel' },
+  { img: '/images/samsung-s23.jpg',     label: 'Smartphones',  val: 'phone' },
+  { img: '/images/hotel-luxury.jpg',    label: 'Hôtels',       val: 'hotel' },
 ]
-
-// Témoignages
-const TESTIMONIALS = [
-  {
-    img: '/images/happy-girl.jpg',
-    name: 'Amira K.',
-    reward: 'Bon d\'achat 500€',
-    text: 'J\'ai participé par curiosité et j\'ai gagné ! UnitySky c\'est sérieux et magique.',
-  },
-  {
-    img: '/images/grocery-shopping.jpg',
-    name: 'Thomas M.',
-    reward: 'Courses offertes 1 mois',
-    text: 'Incroyable — mes courses du mois complètement offertes. Merci UnitySky !',
-  },
-  {
-    img: '/images/gift-cart.jpg',
-    name: 'Sofia L.',
-    reward: 'Carte cadeau 300€',
-    text: 'Simple, rapide, honnête. J\'ai reçu ma carte en 48h chrono.',
-  },
-]
-
-function useImageSlider(images: typeof HERO_SLIDES, interval = 4000) {
-  const [current, setCurrent] = useState(0)
-  useEffect(() => {
-    const t = setInterval(() => setCurrent(c => (c + 1) % images.length), interval)
-    return () => clearInterval(t)
-  }, [images.length, interval])
-  return current
-}
 
 export default function DashboardPage() {
   const { skies, loading } = useSkies('active')
   const { profile } = useAuth()
   const router = useRouter()
-  const currentSlide = useImageSlider(HERO_SLIDES)
-  const dreamRef = useRef<HTMLDivElement>(null)
-  const [visible, setVisible] = useState(false)
+  const [slide, setSlide] = useState(0)
+  const sliderRef = useRef<HTMLDivElement>(null)
 
-  // Intersection observer pour animer la section dream
+  // Auto-slide
   useEffect(() => {
-    const obs = new IntersectionObserver(
-      ([entry]) => { if (entry.isIntersecting) setVisible(true) },
-      { threshold: 0.1 }
-    )
-    if (dreamRef.current) obs.observe(dreamRef.current)
-    return () => obs.disconnect()
+    const t = setInterval(() => setSlide(s => (s + 1) % DREAM_SLIDES.length), 4000)
+    return () => clearInterval(t)
+  }, [])
+
+  // Touch swipe for slider
+  useEffect(() => {
+    const el = sliderRef.current
+    if (!el) return
+    let startX = 0
+    const onStart = (e: TouchEvent) => { startX = e.touches[0].clientX }
+    const onEnd = (e: TouchEvent) => {
+      const diff = startX - e.changedTouches[0].clientX
+      if (Math.abs(diff) > 50) setSlide(s => diff > 0 ? (s + 1) % DREAM_SLIDES.length : (s - 1 + DREAM_SLIDES.length) % DREAM_SLIDES.length)
+    }
+    el.addEventListener('touchstart', onStart, { passive: true })
+    el.addEventListener('touchend', onEnd, { passive: true })
+    return () => { el.removeEventListener('touchstart', onStart); el.removeEventListener('touchend', onEnd) }
   }, [])
 
   return (
-    <div className="page-enter">
+    <div className="us-main">
 
-      {/* ═══════════════════════════════════════════
-          HERO — Fond animé avec slider d'images
-      ═══════════════════════════════════════════ */}
-      <section className="relative min-h-[320px] flex items-center mx-5 mt-5 mb-7 rounded-3xl overflow-hidden"
-        style={{ background: 'linear-gradient(135deg,#0f0c29 0%,#302b63 50%,#24243e 100%)' }}>
+      {/* ═══ HERO BANNER ═══ */}
+      <section className="relative overflow-hidden" style={{ minHeight: 300, background: 'linear-gradient(180deg,#3D2000 0%,#1A0A00 100%)' }}>
+        <StarField count={50} />
 
-        {/* Slider d'images en fond */}
-        {HERO_SLIDES.map((slide, i) => (
-          <div key={i}
-            className="absolute inset-0 transition-opacity duration-1000"
-            style={{ opacity: i === currentSlide ? slide.opacity : 0 }}>
-            <img src={slide.src} alt="" className="w-full h-full object-cover" />
-          </div>
-        ))}
-
-        {/* Overlay gradient */}
-        <div className="absolute inset-0"
-          style={{ background: 'linear-gradient(135deg,rgba(15,12,41,0.85) 0%,rgba(48,43,99,0.7) 60%,rgba(36,36,62,0.5) 100%)' }} />
-
-        {/* Confettis */}
-        <Confetti count={28} />
-
-        {/* Mascottes flottantes à droite */}
-        <div className="absolute right-0 top-0 bottom-0 w-80 hidden lg:flex items-end justify-end overflow-hidden pointer-events-none">
-          {/* Monstre jaune principal */}
-          <img
-            src="/images/mascot-monster.jpeg"
-            alt=""
-            className="w-52 float-anim drop-shadow-[0_20px_60px_rgba(236,72,153,0.4)] relative z-10 -mb-4"
-            style={{ filter: 'drop-shadow(0 10px 40px rgba(124,58,237,0.6))' }}
-          />
-          {/* Cœur bleu en arrière */}
-          <img
-            src="/images/mascot-heart.jpeg"
-            alt=""
-            className="absolute right-2 top-4 w-20 opacity-70"
-            style={{
-              animation: 'float 5s ease-in-out 1s infinite',
-              filter: 'drop-shadow(0 8px 20px rgba(59,130,246,0.5))'
-            }}
-          />
-          {/* Ver rose en bas */}
-          <img
-            src="/images/mascot-worm.png"
-            alt=""
-            className="absolute right-48 bottom-2 w-24 opacity-60"
-            style={{ animation: 'float 6s ease-in-out 2s infinite' }}
-          />
+        {/* BG image with crossfade */}
+        <div className="absolute inset-0">
+          {DREAM_SLIDES.map((s, i) => (
+            <div key={i} className="absolute inset-0 transition-opacity duration-1000"
+              style={{ opacity: i === slide ? 0.25 : 0 }}>
+              <img src={s.img} alt="" className="w-full h-full object-cover" />
+            </div>
+          ))}
+          <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg,rgba(26,10,0,0.5) 0%,rgba(26,10,0,0.95) 100%)' }} />
         </div>
 
-        {/* Contenu texte */}
-        <div className="relative z-10 px-10 py-10 max-w-[560px]">
-          <div className="inline-flex items-center gap-2 bg-violet-600/30 border border-violet-400/50 rounded-full px-3.5 py-1.5 text-[11.5px] text-violet-200 font-bold mb-5 backdrop-blur-sm">
-            <Star className="w-3.5 h-3.5 text-amber-400" fill="#FBBF24" />
-            La plateforme des rêves — Rejoins-nous !
-          </div>
-
-          <h1 className="text-[42px] font-black text-white leading-[1.03] mb-4 tracking-tight">
-            Bienvenue sur<br />
-            <span className="text-white">Unity</span>
-            <span className="grad-text">Sky</span>
-            {profile?.username && (
-              <span className="block text-[20px] font-semibold text-white/40 mt-1">
-                {profile.username}
-              </span>
-            )}
+        <div className="relative z-10 px-5 pt-6 pb-8">
+          {/* Greeting */}
+          <p className="text-[13px] font-medium mb-1" style={{ color: 'var(--us-text3)' }}>
+            Bonjour, {profile?.username || profile?.full_name || 'Skyplayer'} ! 👋
+          </p>
+          <h1 className="text-[28px] font-black leading-tight mb-1">
+            <span style={{ color: 'var(--us-text)' }}>Bienvenue sur </span>
+            <span className="shimmer-text">UnitySky</span>
           </h1>
-
-          <p className="text-[15px] text-white/60 leading-relaxed mb-7 max-w-[400px]">
-            La chance, la communauté, les cadeaux.<br />
-            <span className="text-white/80 font-medium">Une seule mission : vous faire plaisir.</span>
+          <p className="text-[13px] mb-5" style={{ color: 'var(--us-text3)' }}>
+            L'univers des rêves, des cadeaux et des victoires.
           </p>
 
-          <div className="flex gap-3 flex-wrap mb-8">
-            <button
-              onClick={() => router.push('/evenements')}
-              className="btn-grad flex items-center gap-2 px-7 py-3 rounded-full text-[14px] font-bold shadow-[0_8px_30px_rgba(124,58,237,0.5)]">
-              <Rocket className="w-4 h-4" /> Participer maintenant
-            </button>
-            <button
-              onClick={() => router.push('/cadeaux')}
-              className="flex items-center gap-2 px-7 py-3 rounded-full text-[14px] font-semibold border border-white/20 text-white bg-white/10 hover:bg-white/18 transition-all backdrop-blur-sm">
-              <Gift className="w-4 h-4" /> Voir les cadeaux
-            </button>
-          </div>
-
-          {/* Stats */}
-          <div className="flex gap-8">
+          {/* Stats row */}
+          <div className="grid grid-cols-3 gap-3 mb-6">
             {[
-              { val: '24K+', label: 'Membres actifs' },
-              { val: '€890K', label: 'Cadeaux offerts' },
-              { val: '4.9★', label: 'Satisfaction' },
-            ].map(s => (
-              <div key={s.label}>
-                <p className="text-[22px] font-black text-white leading-tight">{s.val}</p>
-                <p className="text-[11px] text-white/40 font-medium mt-0.5">{s.label}</p>
+              { val: profile?.total_participations ?? 0, label: 'Participations', icon: '🎯' },
+              { val: skies.length, label: 'Événements', icon: '🔥' },
+              { val: profile?.total_wins ?? 0, label: 'Victoires', icon: '🏆' },
+            ].map((s, i) => (
+              <div key={i} className="us-stat-chip">
+                <div style={{ fontSize: 20, marginBottom: 2 }}>{s.icon}</div>
+                <strong>{s.val}</strong>
+                <span>{s.label}</span>
               </div>
             ))}
           </div>
+
+          {/* CTA buttons */}
+          <div className="flex gap-3">
+            <button className="btn-us flex-1 flex items-center justify-center gap-2"
+              onClick={() => router.push('/evenements')}>
+              <Rocket size={16} /> Participer
+            </button>
+            <button className="btn-us-outline flex-1 flex items-center justify-center gap-2"
+              onClick={() => router.push('/cadeaux')}>
+              <Gift size={16} /> Cadeaux
+            </button>
+          </div>
         </div>
 
-        {/* Dots slider */}
-        <div className="absolute bottom-4 left-10 flex gap-1.5">
-          {HERO_SLIDES.map((_, i) => (
-            <div key={i}
-              className="rounded-full transition-all duration-500"
-              style={{ width: i === currentSlide ? 20 : 6, height: 6, background: i === currentSlide ? '#7C3AED' : 'rgba(255,255,255,0.3)' }} />
-          ))}
+        {/* Mascottes flottantes */}
+        <div className="absolute right-4 top-10 pointer-events-none z-20 hidden sm:block">
+          <img src="/images/mascot-monster.jpeg" alt=""
+            className="w-28 h-28 rounded-2xl object-cover float-anim"
+            style={{ filter: 'drop-shadow(0 10px 30px rgba(232,130,26,0.5))' }} />
         </div>
       </section>
 
-      <div className="px-5 pb-10">
+      <div className="px-4 pt-5 space-y-7">
 
-        {/* ═══════════════════════════════════════════
-            PHRASE INSPIRANTE avec image cadeau
-        ═══════════════════════════════════════════ */}
-        <div className="relative rounded-3xl overflow-hidden mb-8 flex items-center min-h-[120px]">
-          <img src="/images/gift-tag-foryou.jpg" alt="" className="absolute inset-0 w-full h-full object-cover" />
-          <div className="absolute inset-0" style={{ background: 'linear-gradient(90deg,rgba(124,58,237,0.92) 0%,rgba(236,72,153,0.75) 100%)' }} />
-          <div className="relative z-10 px-10 py-8 flex items-center justify-between w-full">
-            <div>
-              <p className="text-[20px] font-black text-white leading-snug mb-1">
-                Chaque Sky est une porte vers l'extraordinaire.
-              </p>
-              <p className="text-[13.5px] text-white/70">
-                Des récompenses qui changent des vies, livrées avec amour.
-              </p>
-            </div>
-            <button
-              onClick={() => router.push('/evenements')}
-              className="flex-shrink-0 ml-8 bg-white text-violet-700 font-bold px-6 py-2.5 rounded-full text-[13.5px] hover:bg-violet-50 transition-all flex items-center gap-2 shadow-lg">
-              Commencer <ChevronRight className="w-4 h-4" />
+        {/* ═══ ÉVÉNEMENTS À NE PAS MANQUER ═══ */}
+        <section>
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="us-section-title flex items-center gap-2">
+              <Zap size={18} style={{ color: 'var(--us-orange)' }} />
+              Événements à ne pas manquer
+            </h2>
+            <button className="flex items-center gap-1 text-[13px] font-semibold" style={{ color: 'var(--us-orange2)' }}
+              onClick={() => router.push('/evenements')}>
+              Voir tout <ChevronRight size={16} />
             </button>
           </div>
-        </div>
 
-        {/* ═══════════════════════════════════════════
-            CADEAUX POPULAIRES — Skies actifs
-        ═══════════════════════════════════════════ */}
-        <div className="flex items-center justify-between mb-5">
-          <h2 className="text-[20px] font-extrabold text-gray-900 flex items-center gap-2">
-            <Gift className="w-5 h-5 text-violet-600" />
-            Cadeaux populaires
-          </h2>
-          <button
-            onClick={() => router.push('/cadeaux')}
-            className="text-[13px] text-violet-600 font-semibold border border-gray-200 px-4 py-1.5 rounded-full hover:border-violet-300 hover:bg-violet-50 transition-all flex items-center gap-1">
-            Voir tout <ChevronRight className="w-3.5 h-3.5" />
-          </button>
-        </div>
-
-        {loading ? (
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-10">
-            {[...Array(4)].map((_, i) => (
-              <div key={i} className="bg-white rounded-2xl h-56 animate-pulse border border-gray-100" />
-            ))}
-          </div>
-        ) : skies.length > 0 ? (
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-10">
-            {skies.slice(0, 4).map(sky => (
-              <SkyCard key={sky.id} sky={sky}
-                onParticipate={() => router.push(`/evenements`)} />
-            ))}
-          </div>
-        ) : (
-          /* Empty state avec image fête */
-          <div className="relative rounded-3xl overflow-hidden mb-10 min-h-[200px] flex items-center justify-center">
-            <img src="/images/pinata-party.jpg" alt="" className="absolute inset-0 w-full h-full object-cover opacity-30" />
-            <div className="relative z-10 text-center py-14">
-              <Gift className="w-14 h-14 text-violet-400 mx-auto mb-3" />
-              <p className="font-bold text-gray-700 text-[18px] mb-1">Aucun Sky actif</p>
-              <p className="text-gray-500 text-[14px]">De nouveaux cadeaux arrivent très bientôt !</p>
+          {loading ? (
+            <div className="space-y-3">
+              {[1, 2].map(i => <div key={i} className="h-48 rounded-2xl animate-pulse" style={{ background: 'rgba(255,255,255,0.05)' }} />)}
             </div>
-          </div>
-        )}
-
-        {/* ═══════════════════════════════════════════
-            L'UNIVERS UNITYSKY — 6 cartes dream
-        ═══════════════════════════════════════════ */}
-        <div className="flex items-center justify-between mb-5">
-          <h2 className="text-[20px] font-extrabold text-gray-900 flex items-center gap-2">
-            <Zap className="w-5 h-5 text-amber-500" />
-            L'univers UnitySky
-          </h2>
-          <span className="text-[12px] text-gray-400 font-medium">Ce que tu peux gagner</span>
-        </div>
-
-        <div ref={dreamRef} className="grid grid-cols-2 lg:grid-cols-3 gap-4 mb-10">
-          {DREAM_CARDS.map((card, i) => (
-            <div
-              key={i}
-              className="relative h-52 rounded-3xl overflow-hidden cursor-pointer group"
-              style={{
-                opacity: visible ? 1 : 0,
-                transform: visible ? 'translateY(0)' : 'translateY(30px)',
-                transition: `all 0.6s ease ${i * 0.1}s`,
-              }}>
-              <img
-                src={card.src}
-                alt={card.title}
-                className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
-              />
-              {/* Gradient overlay */}
-              <div className="absolute inset-0"
-                style={{ background: `linear-gradient(180deg,transparent 20%,rgba(0,0,0,0.78) 100%)` }} />
-              {/* Glow border on hover */}
-              <div className="absolute inset-0 rounded-3xl border-2 border-transparent group-hover:border-white/20 transition-all duration-300" />
-
-              {/* Tag */}
-              <div className="absolute top-3 left-3">
-                <span className="text-[10.5px] font-bold px-2.5 py-1 rounded-full text-white"
-                  style={{ background: card.color + 'cc', backdropFilter: 'blur(8px)' }}>
-                  {card.tag}
-                </span>
-              </div>
-
-              {/* Text */}
-              <div className="absolute bottom-0 left-0 right-0 p-4">
-                <h3 className="text-white font-extrabold text-[14.5px] leading-tight mb-1">
-                  {card.title}
-                </h3>
-                <p className="text-white/65 text-[11.5px] italic leading-snug line-clamp-2">
-                  {card.quote}
-                </p>
+          ) : skies.length === 0 ? (
+            <div className="relative rounded-2xl overflow-hidden h-40 flex items-center justify-center"
+              style={{ background: 'rgba(255,255,255,0.03)', border: '1px dashed rgba(232,130,26,0.2)' }}>
+              <div className="text-center">
+                <img src="/images/gift-open-magic.jpg" alt="" className="w-16 h-16 object-cover rounded-xl mx-auto mb-2 opacity-50" />
+                <p className="text-[13px] font-medium" style={{ color: 'var(--us-text3)' }}>Des Skies arrivent très bientôt…</p>
               </div>
             </div>
-          ))}
-        </div>
-
-        {/* ═══════════════════════════════════════════
-            BANNIÈRE GAMING — avec vos images gaming
-        ═══════════════════════════════════════════ */}
-        <div className="relative rounded-3xl overflow-hidden mb-10 min-h-[180px] flex items-center">
-          <img src="/images/gaming-keyboard.jpg" alt="Gaming" className="absolute inset-0 w-full h-full object-cover" />
-          <div className="absolute inset-0"
-            style={{ background: 'linear-gradient(135deg,rgba(0,0,0,0.85) 0%,rgba(124,58,237,0.6) 100%)' }} />
-          <div className="relative z-10 px-10 py-8 flex items-center justify-between w-full">
-            <div>
-              <span className="text-[11px] text-violet-300 font-bold uppercase tracking-widest block mb-2">
-                Sky Gaming
-              </span>
-              <h3 className="text-[22px] font-black text-white mb-2">
-                Setup gamer ultime à gagner
-              </h3>
-              <p className="text-white/60 text-[13.5px]">
-                Manette, clavier RGB, console — le pack complet pour les vrais.
-              </p>
+          ) : (
+            <div className="space-y-3">
+              {skies.slice(0, 3).map(sky => (
+                <SkyCard key={sky.id} sky={sky} onParticipate={() => router.push('/evenements')} />
+              ))}
             </div>
-            <div className="flex-shrink-0 ml-8 flex flex-col items-center gap-3">
-              <img src="/images/gaming-controller.jpg" alt="Controller"
-                className="w-24 h-24 object-cover rounded-2xl border-2 border-violet-400/50 shadow-[0_0_30px_rgba(124,58,237,0.5)]"
-                style={{ animation: 'float 4s ease-in-out infinite' }} />
-              <button
-                onClick={() => router.push('/evenements')}
-                className="bg-violet-600 hover:bg-violet-700 text-white font-bold px-5 py-2 rounded-full text-[13px] transition-all">
-                Voir ce Sky
+          )}
+        </section>
+
+        {/* ═══ CATÉGORIES ═══ */}
+        <section>
+          <h2 className="us-section-title flex items-center gap-2 mb-4">
+            <Gift size={18} style={{ color: 'var(--us-orange)' }} />
+            Tous les cadeaux
+          </h2>
+          <div className="grid grid-cols-3 gap-3">
+            {REWARD_CATEGORIES.map(cat => (
+              <div key={cat.val}
+                className="relative rounded-2xl overflow-hidden cursor-pointer group"
+                style={{ aspectRatio: '1', border: '1px solid rgba(232,130,26,0.1)' }}
+                onClick={() => router.push('/cadeaux')}>
+                <img src={cat.img} alt={cat.label} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" />
+                <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg,transparent 40%,rgba(0,0,0,0.8))' }} />
+                <div className="absolute bottom-2 left-0 right-0 text-center">
+                  <p className="text-white font-bold text-[12px]">{cat.label}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* ═══ SLIDER DREAM ═══ */}
+        <section>
+          <h2 className="us-section-title flex items-center gap-2 mb-4">
+            <Star size={18} style={{ color: 'var(--us-gold)' }} />
+            Tout ça peut être à toi
+          </h2>
+          <div ref={sliderRef} className="relative rounded-2xl overflow-hidden" style={{ height: 220 }}>
+            {DREAM_SLIDES.map((s, i) => (
+              <div key={i} className="absolute inset-0 transition-opacity duration-1000"
+                style={{ opacity: i === slide ? 1 : 0, pointerEvents: i === slide ? 'auto' : 'none' }}>
+                <img src={s.img} alt={s.label} className="w-full h-full object-cover" />
+                <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg,transparent 30%,rgba(0,0,0,0.85))' }} />
+                <div className="absolute bottom-4 left-4 right-4">
+                  <span className="us-badge us-badge-gold mb-2 inline-flex">⭐ SKY UNITYSKY</span>
+                  <h3 className="text-white font-extrabold text-[17px] leading-tight mb-1">{s.label}</h3>
+                  <p className="text-[12.5px] italic" style={{ color: 'rgba(255,255,255,0.65)' }}>{s.sub}</p>
+                </div>
+              </div>
+            ))}
+            {/* Dots */}
+            <div className="absolute bottom-3 right-4 flex gap-1.5">
+              {DREAM_SLIDES.map((_, i) => (
+                <div key={i} className="rounded-full transition-all duration-300"
+                  style={{ width: i === slide ? 18 : 6, height: 6, background: i === slide ? 'var(--us-orange)' : 'rgba(255,255,255,0.3)' }}
+                  onClick={() => setSlide(i)} />
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* ═══ BANNIÈRE GAGNANTS ═══ */}
+        <section>
+          <div className="relative rounded-2xl overflow-hidden" style={{ minHeight: 140 }}>
+            <img src="/images/trophy-winner.jpg" alt="" className="absolute inset-0 w-full h-full object-cover" />
+            <div className="absolute inset-0" style={{ background: 'linear-gradient(135deg,rgba(26,10,0,0.88),rgba(45,21,0,0.7))' }} />
+            <StarField count={20} />
+            <div className="relative z-10 p-5 flex items-center justify-between h-full" style={{ minHeight: 140 }}>
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-widest mb-1" style={{ color: 'var(--us-gold)' }}>Hall of Fame</p>
+                <h3 className="text-[18px] font-extrabold text-white mb-1">Nos derniers gagnants</h3>
+                <p className="text-[12.5px]" style={{ color: 'rgba(255,255,255,0.55)' }}>Le prochain, c'est peut-être toi.</p>
+              </div>
+              <button className="btn-us text-[13px] flex-shrink-0 ml-4"
+                style={{ padding: '10px 16px', borderRadius: '12px' }}
+                onClick={() => router.push('/gagnants')}>
+                <Trophy size={14} className="inline mr-1.5" /> Voir
               </button>
             </div>
           </div>
-        </div>
+        </section>
 
-        {/* ═══════════════════════════════════════════
-            TÉMOIGNAGES — 3 vrais gagnants
-        ═══════════════════════════════════════════ */}
-        <div className="mb-10">
-          <h2 className="text-[20px] font-extrabold text-gray-900 mb-5 flex items-center gap-2">
-            <Heart className="w-5 h-5 text-pink-500" fill="#EC4899" />
-            Ils ont gagné, ils témoignent
-          </h2>
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            {TESTIMONIALS.map((t, i) => (
-              <div key={i}
-                className="bg-white rounded-3xl border border-gray-100 overflow-hidden hover:shadow-xl transition-all duration-300 group">
-                <div className="h-44 overflow-hidden relative">
-                  <img
-                    src={t.img}
-                    alt={t.name}
-                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent" />
-                  <div className="absolute bottom-3 left-3">
-                    <span className="text-[11px] bg-violet-600 text-white px-2.5 py-1 rounded-full font-bold">
-                      {t.reward}
-                    </span>
-                  </div>
-                </div>
-                <div className="p-4">
-                  <p className="text-[13.5px] text-gray-700 italic leading-relaxed mb-3">
-                    "{t.text}"
-                  </p>
-                  <div className="flex items-center gap-2">
-                    <div className="w-7 h-7 rounded-full bg-gradient-to-br from-violet-500 to-pink-500 flex items-center justify-center text-white text-[11px] font-bold">
-                      {t.name[0]}
-                    </div>
-                    <div>
-                      <p className="text-[13px] font-semibold text-gray-900">{t.name}</p>
-                      <div className="flex gap-0.5">
-                        {[...Array(5)].map((_, j) => (
-                          <Star key={j} className="w-3 h-3 text-amber-400" fill="#FBBF24" />
-                        ))}
-                      </div>
-                    </div>
-                  </div>
+        {/* ═══ CONFETTI PARTY + CTA FINAL ═══ */}
+        <section>
+          <div className="relative rounded-2xl overflow-hidden text-center" style={{ minHeight: 180 }}>
+            <img src="/images/confetti-party.jpg" alt="" className="absolute inset-0 w-full h-full object-cover" />
+            <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg,rgba(26,10,0,0.75),rgba(26,10,0,0.9))' }} />
+            <StarField count={25} />
+            <div className="relative z-10 py-10 px-5">
+              <img src="/images/mascot-monster.jpeg" alt=""
+                className="w-16 h-16 rounded-2xl object-cover mx-auto mb-3 float-anim"
+                style={{ border: '2px solid rgba(232,130,26,0.5)', boxShadow: '0 0 30px rgba(232,130,26,0.4)' }} />
+              <h3 className="text-[20px] font-black text-white mb-1.5">
+                Prêt à changer ta vie ?
+              </h3>
+              <p className="text-[13px] mb-5" style={{ color: 'rgba(255,255,255,0.6)' }}>
+                Des milliers de personnes gagnent chaque jour. Pourquoi pas toi ?
+              </p>
+              <button className="btn-us inline-flex items-center gap-2 px-8"
+                onClick={() => router.push('/evenements')}>
+                <Rocket size={16} /> Participer maintenant
+              </button>
+            </div>
+          </div>
+        </section>
+
+        {/* ═══ IMAGES LIFESTYLE ═══ */}
+        <section>
+          <h2 className="us-section-title mb-4">L'univers UnitySky ✨</h2>
+          <div className="grid grid-cols-2 gap-3">
+            {[
+              { img: '/images/confetti-party.jpg', title: 'La joie de gagner', sub: '"Nous étions fous de joie !"' },
+              { img: '/images/money-rain.jpg', title: 'Cash & confettis', sub: '"1000€ sur mon compte le lendemain."' },
+              { img: '/images/winner-party.jpg', title: 'Le grand soir', sub: '"C\'était irréel, j\'ai pleuré."' },
+              { img: '/images/confetti-woman.jpg', title: 'L\'explosion de joie', sub: '"Je ne m\'y attendais vraiment pas !"' },
+            ].map((item, i) => (
+              <div key={i} className="relative rounded-2xl overflow-hidden cursor-pointer group" style={{ aspectRatio: '4/3' }}>
+                <img src={item.img} alt={item.title} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg,transparent 30%,rgba(0,0,0,0.8))' }} />
+                <div className="absolute bottom-2.5 left-2.5 right-2.5">
+                  <p className="text-white font-bold text-[12.5px] leading-tight">{item.title}</p>
+                  <p className="text-[11px] italic" style={{ color: 'rgba(255,255,255,0.6)' }}>{item.sub}</p>
                 </div>
               </div>
             ))}
           </div>
-        </div>
-
-        {/* ═══════════════════════════════════════════
-            BANNIÈRE FINALE — Appel à l'action
-        ═══════════════════════════════════════════ */}
-        <div className="relative rounded-3xl overflow-hidden min-h-[200px] flex items-center">
-          <img src="/images/friends-sunset.jpg" alt="" className="absolute inset-0 w-full h-full object-cover" />
-          <div className="absolute inset-0"
-            style={{ background: 'linear-gradient(135deg,rgba(124,58,237,0.9) 0%,rgba(236,72,153,0.8) 100%)' }} />
-          <Confetti count={20} />
-          <div className="relative z-10 text-center w-full py-12 px-8">
-            <img src="/images/mascot-monster.jpeg" alt="" className="w-20 h-20 rounded-2xl mx-auto mb-4 float-anim shadow-2xl" />
-            <h3 className="text-[26px] font-black text-white mb-2">
-              Prêt à tenter ta chance ?
-            </h3>
-            <p className="text-white/70 text-[14px] mb-6 max-w-md mx-auto">
-              Des milliers de personnes participent chaque jour. Le prochain gagnant, c'est peut-être toi.
-            </p>
-            <button
-              onClick={() => router.push('/evenements')}
-              className="bg-white text-violet-700 font-black px-10 py-3.5 rounded-full text-[15px] hover:bg-violet-50 transition-all shadow-[0_8px_30px_rgba(0,0,0,0.2)] inline-flex items-center gap-2">
-              <Rocket className="w-5 h-5" /> Participer maintenant
-            </button>
-          </div>
-        </div>
+        </section>
 
       </div>
     </div>

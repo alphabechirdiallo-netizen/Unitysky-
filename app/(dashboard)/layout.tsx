@@ -1,16 +1,16 @@
-import { Sidebar } from '@/components/layout/Sidebar'
-import { Topbar } from '@/components/layout/Topbar'
+import { BottomNav } from '@/components/layout/BottomNav'
+import { MobileTopBar } from '@/components/layout/MobileTopBar'
+import { PWABanner } from '@/components/ui/PWABanner'
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex h-screen overflow-hidden max-w-[1400px] mx-auto bg-white shadow-[0_0_60px_rgba(0,0,0,0.06)]">
-      <Sidebar />
-      <div className="flex-1 flex flex-col overflow-hidden bg-[#f8f7ff]">
-        <Topbar />
-        <main className="flex-1 overflow-y-auto">
-          {children}
-        </main>
-      </div>
+    <div className="min-h-screen" style={{ background: 'var(--us-bg)' }}>
+      <MobileTopBar />
+      <main className="us-main">
+        {children}
+      </main>
+      <BottomNav />
+      <PWABanner />
     </div>
   )
 }
